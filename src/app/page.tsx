@@ -1041,6 +1041,264 @@
 
 
 
+//ultimo backup a funcionar antes da autenticacao----------------------------------------------------------------------------------
+
+// 'use client'
+
+// import { useEffect, useMemo, useState } from 'react'
+// import { supabase } from '@/lib/supabase'
+// import {
+//   LineChart,
+//   Line,
+//   XAxis,
+//   YAxis,
+//   CartesianGrid,
+//   Tooltip,
+//   ResponsiveContainer,
+//   Legend,
+// } from 'recharts'
+
+// type Reading = {
+//   id?: string
+//   timestamp: string
+//   acc_x: number
+//   acc_y: number
+//   acc_z: number
+//   temperature: number
+// }
+
+// export default function Dashboard() {
+//   const [readings, setReadings] = useState<Reading[]>([])
+//   const [currentTemp, setCurrentTemp] = useState<number | null>(null)
+//   const [reportInterval, setReportInterval] = useState(10)
+//   const [cadence, setCadence] = useState(1)
+//   const [loading, setLoading] = useState(true)
+
+//   useEffect(() => {
+//     const fetchInitial = async () => {
+//       setLoading(true)
+//       const { data, error } = await supabase
+//         .from('measurements')
+//         .select('*')
+//         .order('timestamp', { ascending: false })
+//         .limit(20)
+
+//       if (!error && data) {
+//         const ordered = [...data].reverse() as Reading[]
+//         setReadings(ordered)
+//         if (ordered.length > 0) {
+//           setCurrentTemp(ordered[ordered.length - 1].temperature ?? null)
+//         }
+//       }
+
+//       setLoading(false)
+//     }
+
+//     fetchInitial()
+
+//     const channel = supabase
+//       .channel('realtime-measurements')
+//       .on(
+//         'postgres_changes',
+//         { event: 'INSERT', schema: 'public', table: 'measurements' },
+//         (payload) => {
+//           const newRow = payload.new as Reading
+//           setReadings((prev) => [...prev, newRow].slice(-20))
+//           setCurrentTemp(newRow.temperature ?? null)
+//         }
+//       )
+//       .subscribe()
+
+//     return () => {
+//       supabase.removeChannel(channel)
+//     }
+//   }, [])
+
+//   const updateApiCadence = async (newVal: number) => {
+//     setCadence(newVal)
+
+//     try {
+//       const res = await fetch('http://127.0.0.1:8000/set-interval', {
+//         method: 'POST',
+//         headers: {
+//           'Content-Type': 'application/json',
+//         },
+//         body: JSON.stringify({ interval: newVal }),
+//       })
+
+//       if (!res.ok) {
+//         const text = await res.text()
+//         console.error('Backend respondeu mal:', res.status, text)
+//       }
+//     } catch (error) {
+//       console.error('Erro na API Local:', error)
+//     }
+//   }
+
+//   const generateAutomaticReport = async () => {
+//     const now = new Date()
+//     const startTime = new Date(now.getTime() - reportInterval * 60000).toISOString()
+
+//     const { data, error } = await supabase
+//       .from('measurements')
+//       .select('*')
+//       .gte('timestamp', startTime)
+
+//     if (error || !data || data.length === 0) {
+//       alert('Sem dados no período.')
+//       return
+//     }
+
+//     const getStats = (arr: number[]) => ({
+//       avg: (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(4),
+//       max: Math.max(...arr).toFixed(4),
+//       min: Math.min(...arr).toFixed(4),
+//     })
+
+//     const x = getStats(data.map((r) => r.acc_x))
+//     const y = getStats(data.map((r) => r.acc_y))
+//     const z = getStats(data.map((r) => r.acc_z))
+
+//     const reportBody = `RELATÓRIO
+// Intervalo: ${reportInterval} min
+// Amostras: ${data.length}
+
+// Eixo X: AVG=${x.avg} MAX=${x.max} MIN=${x.min}
+// Eixo Y: AVG=${y.avg} MAX=${y.max} MIN=${y.min}
+// Eixo Z: AVG=${z.avg} MAX=${z.max} MIN=${z.min}`
+
+//     const element = document.createElement('a')
+//     element.href = URL.createObjectURL(
+//       new Blob([reportBody], { type: 'text/plain' })
+//     )
+//     element.download = `relatorio_${reportInterval}min.txt`
+//     element.click()
+//   }
+
+//   const sensorChart = (
+//     title: string,
+//     dataKey: keyof Reading,
+//     color: string
+//   ) => (
+//     <div className="bg-white p-4 rounded-xl shadow border border-gray-100 h-64">
+//       <h3 className="text-xs font-bold text-gray-400 mb-2 uppercase">{title}</h3>
+//       <ResponsiveContainer width="100%" height="100%">
+//         <LineChart data={readings}>
+//           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+//           <XAxis dataKey="timestamp" hide />
+//           <YAxis domain={['auto', 'auto']} fontSize={10} />
+//           <Tooltip />
+//           <Legend />
+//           <Line
+//             type="monotone"
+//             dataKey={dataKey}
+//             stroke={color}
+//             strokeWidth={2.5}
+//             dot={false}
+//             isAnimationActive={false}
+//           />
+//         </LineChart>
+//       </ResponsiveContainer>
+//     </div>
+//   )
+
+//   const latestRows = useMemo(() => readings.slice().reverse(), [readings])
+
+//   if (loading) {
+//     return (
+//       <div className="p-20 text-center font-bold text-gray-600 uppercase tracking-widest">
+//         A carregar sistema...
+//       </div>
+//     )
+//   }
+
+//   return (
+//     <main className="p-8 bg-gray-50 min-h-screen font-sans text-gray-900">
+//       <div className="max-w-7xl mx-auto">
+//         <div className="flex justify-between items-center mb-8 pb-6 border-b border-gray-200">
+//           <div>
+//             <h1 className="text-4xl font-black text-gray-900 tracking-tighter uppercase">
+//               Robot Dashboard
+//             </h1>
+//             <p className="text-xs font-bold text-blue-500 uppercase tracking-widest">
+//               Monitorização em tempo real
+//             </p>
+//           </div>
+
+//           <div className="flex items-center gap-3">
+//             <div className="flex items-center gap-3 bg-white p-3 rounded-xl shadow-sm border">
+//               <select
+//                 value={reportInterval}
+//                 onChange={(e) => setReportInterval(parseInt(e.target.value))}
+//                 className="bg-transparent font-bold text-sm outline-none"
+//               >
+//                 <option value={10}>Últimos 10 min</option>
+//                 <option value={30}>Últimos 30 min</option>
+//                 <option value={60}>Última 1 hora</option>
+//               </select>
+
+//               <button
+//                 onClick={generateAutomaticReport}
+//                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition shadow-md text-sm uppercase"
+//               >
+//                 Exportar
+//               </button>
+//             </div>
+//           </div>
+//         </div>
+
+//         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+//           {sensorChart('Aceleração X', 'acc_x', '#3b82f6')}
+//           {sensorChart('Aceleração Y', 'acc_y', '#10b981')}
+//           {sensorChart('Aceleração Z', 'acc_z', '#f59e0b')}
+//         </div>
+
+//         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+//           <div className="md:col-span-3 bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
+//             <div className="flex justify-between items-center mb-6">
+//               <div>
+//                 <h3 className="text-lg font-bold text-gray-800">Cadência de Extração</h3>
+//                 <p className="text-sm text-gray-400">Deslize para mudar</p>
+//               </div>
+//               <div className="bg-blue-50 text-blue-700 text-3xl font-black px-6 py-3 rounded-2xl border-2 border-blue-100 shadow-inner">
+//                 {cadence}s
+//               </div>
+//             </div>
+
+//             <input
+//               type="range"
+//               min="1"
+//               max="5"
+//               step="1"
+//               value={cadence}
+//               onChange={(e) => updateApiCadence(parseInt(e.target.value))}
+//               className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+//             />
+//           </div>
+
+//           <div className="md:col-span-1 bg-gradient-to-br from-gray-800 to-gray-900 p-8 rounded-2xl shadow-xl flex flex-col justify-center text-white relative overflow-hidden text-center">
+//             <div className="relative z-10">
+//               <h3 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">
+//                 Temperatura Lisboa
+//               </h3>
+//               <p className="text-6xl font-black tracking-tighter">
+//                 {currentTemp !== null ? `${currentTemp.toFixed(1)}°` : '--'}
+//               </p>
+//             </div>
+//             <div className="absolute -right-4 -bottom-4 text-8xl text-white/5 font-black">
+//               °C
+//             </div>
+//           </div>
+//         </div>
+//       </div>
+//     </main>
+//   )
+// }
+
+
+
+//ultimo backup a funcionar antes da autenticacao----------------------------------------------------------------------------------
+
 
 
 'use client'
@@ -1074,7 +1332,36 @@ export default function Dashboard() {
   const [cadence, setCadence] = useState(1)
   const [loading, setLoading] = useState(true)
 
+  const [user, setUser] = useState<any>(null)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [isSignUpOpen, setIsSignUpOpen] = useState(false)
+
   useEffect(() => {
+    const initAuth = async () => {
+      const { data } = await supabase.auth.getSession()
+      setUser(data.session?.user || null)
+      setLoading(false)
+    }
+
+    initAuth()
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user || null)
+    })
+
+    return () => {
+      authListener.subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!user) {
+      setReadings([])
+      setCurrentTemp(null)
+      return
+    }
+
     const fetchInitial = async () => {
       setLoading(true)
       const { data, error } = await supabase
@@ -1112,7 +1399,28 @@ export default function Dashboard() {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [])
+  }, [user])
+
+  const handleLogin = async () => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) alert('Erro de Acesso: ' + error.message)
+  }
+
+  const handleSignUp = async () => {
+    const { error } = await supabase.auth.signUp({ email, password })
+    if (error) alert('Erro ao criar conta: ' + error.message)
+    else {
+      alert('Conta criada com sucesso! Se o Supabase pedir confirmação por email, confirma o email antes de entrar.')
+      setIsSignUpOpen(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut()
+    setUser(null)
+    setReadings([])
+    setCurrentTemp(null)
+  }
 
   const updateApiCadence = async (newVal: number) => {
     setCadence(newVal)
@@ -1168,18 +1476,12 @@ Eixo Y: AVG=${y.avg} MAX=${y.max} MIN=${y.min}
 Eixo Z: AVG=${z.avg} MAX=${z.max} MIN=${z.min}`
 
     const element = document.createElement('a')
-    element.href = URL.createObjectURL(
-      new Blob([reportBody], { type: 'text/plain' })
-    )
+    element.href = URL.createObjectURL(new Blob([reportBody], { type: 'text/plain' }))
     element.download = `relatorio_${reportInterval}min.txt`
     element.click()
   }
 
-  const sensorChart = (
-    title: string,
-    dataKey: keyof Reading,
-    color: string
-  ) => (
+  const sensorChart = (title: string, dataKey: keyof Reading, color: string) => (
     <div className="bg-white p-4 rounded-xl shadow border border-gray-100 h-64">
       <h3 className="text-xs font-bold text-gray-400 mb-2 uppercase">{title}</h3>
       <ResponsiveContainer width="100%" height="100%">
@@ -1212,6 +1514,94 @@ Eixo Z: AVG=${z.avg} MAX=${z.max} MIN=${z.min}`
     )
   }
 
+  if (!user) {
+    return (
+      <main className="flex items-center justify-center min-h-screen bg-blue-50 p-6 relative">
+        {isSignUpOpen && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+            <div className="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md border border-gray-100">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-black text-gray-900 uppercase tracking-tighter">
+                  Criar Nova Conta
+                </h2>
+                <button onClick={() => setIsSignUpOpen(false)} className="text-gray-400 hover:text-red-500 text-2xl">
+                  ✕
+                </button>
+              </div>
+              <div className="space-y-4 text-left">
+                <div>
+                  <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Email para Registo</label>
+                  <input
+                    type="email"
+                    placeholder="example@gmail.com"
+                    className="w-full p-4 bg-gray-50 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-green-500 transition text-black font-medium"
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Password (Min. 6 caracteres)</label>
+                  <input
+                    type="password"
+                    placeholder="••••••••"
+                    className="w-full p-4 bg-gray-50 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-green-500 transition text-black"
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                <button
+                  onClick={handleSignUp}
+                  className="w-full bg-green-600 text-white font-black py-4 rounded-xl hover:bg-green-700 transition shadow-lg uppercase tracking-widest text-sm"
+                >
+                  Finalizar Registo
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md border border-gray-100 text-center">
+          <span className="text-5xl">🛡️</span>
+          <h1 className="text-3xl font-black text-gray-900 mt-4 tracking-tighter uppercase">Acesso</h1>
+          <p className="text-sm text-gray-500 mt-1 mb-8 text-balance text-black font-medium">
+            Inicie sessão para monitorizar.
+          </p>
+
+          <div className="space-y-4 text-left">
+            <div>
+              <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Email</label>
+              <input
+                type="email"
+                placeholder="exemplo@robot.com"
+                className="w-full p-4 bg-gray-50 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition text-black font-medium"
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-gray-400 uppercase ml-1">Password</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                className="w-full p-4 bg-gray-50 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition text-black"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <button
+              onClick={handleLogin}
+              className="w-full bg-blue-600 text-white font-black py-4 rounded-xl hover:bg-blue-700 transition shadow-lg uppercase tracking-widest text-sm"
+            >
+              Entrar no Sistema
+            </button>
+            <button
+              onClick={() => setIsSignUpOpen(true)}
+              className="w-full text-blue-600 font-bold py-2 text-xs hover:underline uppercase tracking-widest"
+            >
+              Ainda não tem conta? Registe-se aqui
+            </button>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="p-8 bg-gray-50 min-h-screen font-sans text-gray-900">
       <div className="max-w-7xl mx-auto">
@@ -1221,7 +1611,7 @@ Eixo Z: AVG=${z.avg} MAX=${z.max} MIN=${z.min}`
               Robot Dashboard
             </h1>
             <p className="text-xs font-bold text-blue-500 uppercase tracking-widest">
-              Monitorização em tempo real
+              Sessão Ativa: {user.email}
             </p>
           </div>
 
@@ -1244,6 +1634,13 @@ Eixo Z: AVG=${z.avg} MAX=${z.max} MIN=${z.min}`
                 Exportar
               </button>
             </div>
+
+            <button
+              onClick={handleLogout}
+              className="bg-red-50 text-red-600 border border-red-100 font-bold py-3 px-6 rounded-xl hover:bg-red-100 transition text-sm uppercase"
+            >
+              Sair
+            </button>
           </div>
         </div>
 
